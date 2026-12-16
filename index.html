@@ -728,7 +728,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     <div class="cuts-grid" id="cutsGrid"></div>
     <button class="add-cut" id="addCut">+ Schnitt hinzufügen</button>
     <div class="splitdir">
-      <span class="sd-label">Splitrichtung bei Überlänge</span>
+      <span class="sd-label">Naht bei Überlänge</span>
       <div class="segmented">
         <label><input type="radio" name="splitdir" value="vertikal" checked><span>Vertikal</span></label>
         <label><input type="radio" name="splitdir" value="horizontal"><span>Horizontal</span></label>
@@ -1900,7 +1900,7 @@ function renderResults(out){
     <div class="stat"><div class="k">Schnitte</div><div class="v">${out.pieceCount}</div></div>
     <div class="stat"><div class="k">Verschnitt</div><div class="v">${wastePct.toFixed(1)}<small> %</small></div></div>
     <div class="stat"><div class="k">Menge mit Verschnitt</div><div class="v">${folienQm.toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})}<small> m²</small></div></div>
-    <div class="stat"><div class="k">Menge für Angebot</div><div class="v">${(out.pieceArea/1e6).toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})}<small> m²</small></div></div>
+    <div class="stat"><div class="k">Menge Angebot</div><div class="v">${(out.pieceArea/1e6).toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})}<small> m²</small></div></div>
     <div class="stat"><div class="k">Kosten Folie</div><div class="v">${kostenTxt}</div></div>
   </div>`;
 
@@ -1910,7 +1910,7 @@ function renderResults(out){
   const totLfm  = out.perWidth.reduce((s,w)=>s + w.partial, 0);
   html += `<div class="roll-out"><h3>Verbrauch je Rollenbreite</h3>
     <table class="plan">
-      <thead><tr><th>Breite</th><th>Ganze Rollen</th><th>Laufmeter</th><th>Verbrauchte Länge</th><th>Folienfläche</th></tr></thead>
+      <thead><tr><th>Breite</th><th>Ganze Rollen</th><th>Laufmeter</th><th>Gesamter Verbrauch</th><th>Fläche (qm)</th></tr></thead>
       <tbody>${out.perWidth.map(w=>`<tr>
         <td>${fmt(w.W)} mm</td>
         <td class="num">${w.rolls-1}</td>
@@ -2094,7 +2094,7 @@ function buildPdf(jsPDF, L){
   {
     const mW = Math.max(...L.widths);
     const anySplit = L.pieces.some(p => { const a=Math.min(p.width,p.length), b=Math.max(p.width,p.length); return !(a<=mW+1e-6 && b<=L.length+1e-6); }) || (L.out.volSplitCount>0);
-    if (anySplit) kv("Splitrichtung", `${L.splitDir} (Übergröße ${L.splitDir==="horizontal" ? "über die Höhe" : "über die Breite"})`);
+    if (anySplit) kv("Naht", L.splitDir);
   }
   if (L.allowSplit) kv("Freiwillige Splits", `erlaubt (Mindest-Ersparnis ${fmt(L.minSavePct)} %)`);
   y+=2;
@@ -2109,7 +2109,7 @@ function buildPdf(jsPDF, L){
     ["Schnitte", String(o.pieceCount)],
     ["Verschnitt", `${(100-o.util*100).toFixed(1)} %`],
     ["Menge mit Verschnitt", `${folienQm.toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})} qm`],
-    ["Menge für Angebot", `${(o.pieceArea/1e6).toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})} qm`],
+    ["Menge Angebot", `${(o.pieceArea/1e6).toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})} qm`],
   ];
   // 6 Kennzahlen in einer Reihe: Überschriften einheitlich 8 pt, Spaltenbreite nach Inhalt
   ensure(13);
@@ -2136,7 +2136,7 @@ function buildPdf(jsPDF, L){
     const totLfm  = o.perWidth.reduce((s,w)=>s + w.partial, 0);
     sectionTitle("Verbrauch je Rollenbreite");
     tableBlock(
-      ["Breite (mm)","Ganze Rollen","Laufmeter","Verbrauchte Länge","Folienfläche (qm)"],
+      ["Breite (mm)","Ganze Rollen","Laufmeter","Gesamter Verbrauch","Fläche (qm)"],
       fracs,
       o.perWidth.map(w => [ fmt(w.W), String(w.rolls-1), `${fmtM(w.partial)} m`, `${fmtM(w.billedLength)} m`, qm(w.area) ]),
       [true,true,true,true,true],
