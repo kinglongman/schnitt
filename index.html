@@ -2111,30 +2111,25 @@ function buildPdf(jsPDF, L){
     ["Menge mit Verschnitt", `${folienQm.toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})} qm`],
     ["Menge für Angebot", `${(o.pieceArea/1e6).toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})} qm`],
   ];
-  // 6 Kennzahlen in einer Reihe (variable Spaltenbreiten, damit alles passt)
-  const stx = [0, 0.22, 0.35, 0.48, 0.61, 0.80].map(f => M + f*cw);
-  const stRight = [stx[1], stx[2], stx[3], stx[4], stx[5], M + cw];
-  ensure(13);
+  // 6 Kennzahlen in zwei Reihen zu je 3, damit alle Überschriften gleich groß bleiben
+  const stW = cw/3;
+  ensure(26);
   // gemeinsame Wert-Schriftgröße, damit alle Kennzahlen gleich groß sind
   doc.setFont("helvetica","bold");
   let vf = 12;
-  stats.forEach((s,i)=>{
-    const maxW = stRight[i] - stx[i] - 2;
+  stats.forEach(s=>{
     let f = 12; doc.setFontSize(f);
-    while (doc.getTextWidth(s[1]) > maxW && f > 7){ f -= 0.5; doc.setFontSize(f); }
+    while (doc.getTextWidth(s[1]) > stW - 2 && f > 7){ f -= 0.5; doc.setFontSize(f); }
     vf = Math.min(vf, f);
   });
   stats.forEach((s,i)=>{
-    const x = stx[i], maxW = stRight[i] - x - 2;
-    const label = s[0].toUpperCase();
-    doc.setFont("helvetica","normal"); setText(FAINT);
-    let lf = 8; doc.setFontSize(lf);
-    while (doc.getTextWidth(label) > maxW && lf > 6){ lf -= 0.5; doc.setFontSize(lf); }
-    doc.text(label, x, y);
+    const x = M + (i%3)*stW, sy = y + Math.floor(i/3)*13;
+    doc.setFont("helvetica","normal"); setText(FAINT); doc.setFontSize(8);
+    doc.text(s[0].toUpperCase(), x, sy);
     doc.setFont("helvetica","bold"); setText(INK); doc.setFontSize(vf);
-    doc.text(s[1], x, y+6);
+    doc.text(s[1], x, sy+6);
   });
-  y += 15;
+  y += 28;
 
   // Verbrauch je Rollenbreite (nicht-letzte Rollen voll gezählt)
   {
