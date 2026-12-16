@@ -694,8 +694,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   <section class="card">
     <div class="card-head"><span class="step-no">1</span><h2>Rolle wählen</h2></div>
     <div class="field">
-      <label class="flbl" for="projName">Projektname</label>
-      <input type="text" id="projName" placeholder="wird für den PDF-Dateinamen verwendet (VP_Projektname_Folientyp)">
+      <label class="flbl" for="projName">Objekt</label>
+      <input type="text" id="projName" placeholder="wird für den PDF-Dateinamen verwendet (VP_Objekt_Folientyp)">
     </div>
     <div class="field">
       <label class="flbl" for="folientyp">Folientyp</label>
@@ -2085,7 +2085,7 @@ function buildPdf(jsPDF, L){
   setDraw(INK); doc.setLineWidth(0.5); doc.line(M,y,PW-M,y); y+=8;
 
   /* ---------- Eingabedaten ---------- */
-  if (L.projName) kv("Projektname", L.projName);
+  if (L.projName) kv("Objekt", L.projName);
   if (L.filmType) kv("Folientyp", L.filmType);
   const has4 = L.out.rolls.some(r => maxAcross(r.placed) >= MAX_ACROSS);
   if (L.buffer > 0 && has4)  kv("Puffer", `${fmt(L.buffer)} mm · zusätzlich ${GAP_34} mm zwischen Schnitt 3 und 4`);
@@ -2146,7 +2146,7 @@ function buildPdf(jsPDF, L){
     ensure(7);
     const xs=[]; let acc=M; fracs.forEach(f=>{ xs.push(acc); acc+=f*cw; });
     const rX = i => xs[i] + fracs[i]*cw - 2;               // rechte Kante der Spalte
-    setDraw(LINE); doc.setLineWidth(0.4); doc.line(M, y-1, PW-M, y-1); y+=2.5;
+    setDraw(LINE); doc.setLineWidth(0.4); doc.line(M, y, PW-M, y); y+=4.05;
     doc.setFont("helvetica","bold"); doc.setFontSize(8.5); setText(INK);
     doc.text("Gesamt", xs[0], y);
     doc.setFont("courier","bold");
@@ -2154,7 +2154,7 @@ function buildPdf(jsPDF, L){
     doc.text(`${fmtM(totLfm)} m`, rX(2), y, { align:"right" });
     doc.text(`${fmtM(o.totalUsed)} m`, rX(3), y, { align:"right" });
     doc.text(qm(o.consumedArea), rX(4), y, { align:"right" });
-    y+=6;
+    y+=1.95; doc.line(M, y, PW-M, y); y+=6;
   }
 
   // Hinweise
@@ -2186,7 +2186,7 @@ function buildPdf(jsPDF, L){
       [false,true,true,true,false],
       ["l","r","r","r","l"]
     );
-    y+=4;
+    y+=6;
   }
 
   /* ---------- je Rolle: eigene Seite, Grafik links + Liste rechts ---------- */
@@ -2219,8 +2219,8 @@ function buildPdf(jsPDF, L){
   for (let n=1; n<=pages; n++){
     doc.setPage(n);
     doc.setFont("helvetica","normal"); doc.setFontSize(8); setText(MUT);
-    const name = doc.splitTextToSize((L.projName||"").trim(), cw-35)[0] || "";
-    doc.text(name, M, PH-7);
+    const name = doc.splitTextToSize((L.projName||"").trim(), cw-48)[0] || "";
+    if (name) doc.text("Objekt: " + name, M, PH-7);
     doc.text(`Seite ${n} von ${pages}`, PW-M, PH-7, { align:"right" });
   }
 
@@ -2238,19 +2238,21 @@ function buildPdf(jsPDF, L){
     const drawHeader = ()=>{
       doc.setFont("helvetica","bold"); doc.setFontSize(7.5); setText(FAINT);
       headers.forEach((h,i)=> put(h.toUpperCase(), i));
-      y+=1.5; setDraw(LINE); doc.setLineWidth(0.3); doc.line(M,y,PW-M,y); y+=3.5;
+      y+=1.5; setDraw(LINE); doc.setLineWidth(0.3); doc.line(M,y,PW-M,y);
     };
     ensure(10); drawHeader();
     doc.setFont("helvetica","normal"); doc.setFontSize(8.5);
     rows.forEach(row=>{
       // Zeilenhöhe anhand umbrochenem Namen
       const cells = row.map((c,i)=> doc.splitTextToSize(String(c), fracs[i]*cw - 2));
-      const hgt = Math.max(...cells.map(c=>c.length))*4.0 + 1.2;
+      const lh = 3.45, lines = Math.max(...cells.map(c=>c.length));
+      const hgt = lines*lh + 2;
       if (y+hgt > bottom){ doc.addPage(); y=M; drawHeader(); doc.setFont("helvetica","normal"); doc.setFontSize(8.5); }
       setText(INK);
-      cells.forEach((c,i)=>{ doc.setFont(numeric[i]?"courier":"helvetica","normal"); put(c, i); });
-      y+=hgt;
-      setDraw([235,237,233]); doc.setLineWidth(0.2); doc.line(M,y-2.2,PW-M,y-2.2);
+      const top = y;
+      cells.forEach((c,i)=>{ doc.setFont(numeric[i]?"courier":"helvetica","normal"); y = top + (hgt - (c.length-1)*lh)/2 + 1.05; put(c, i); });
+      y = top + hgt;
+      setDraw([235,237,233]); doc.setLineWidth(0.2); doc.line(M,y,PW-M,y);
     });
   }
 
@@ -2309,19 +2311,20 @@ function buildPdf(jsPDF, L){
     let yy=topY;
     doc.setFont("helvetica","bold"); doc.setFontSize(7); setText(FAINT);
     headers.forEach((h,i)=> doc.text(h.toUpperCase(), xs[i], yy));
-    yy+=1.4; setDraw(LINE); doc.setLineWidth(0.3); doc.line(xT,yy,xT+wT,yy); yy+=3;
+    yy+=1.4; setDraw(LINE); doc.setLineWidth(0.3); doc.line(xT,yy,xT+wT,yy);
     doc.setFontSize(7.5);
     rows.forEach((row,ri)=>{
       const cells=row.map((c,i)=> doc.splitTextToSize(String(c), fracs[i]*wT - 1.5));
-      const hgt=Math.max(...cells.map(c=>c.length))*3.4 + 1.4;
+      const lh=3.04, lines=Math.max(...cells.map(c=>c.length));
+      const hgt=lines*lh + 1.8;
       if (yy+hgt > bottom){                     // sehr lange Liste: auf neuer Seite fortsetzen
         doc.addPage(); yy=M;
         doc.setFont("helvetica","bold"); doc.setFontSize(7); setText(FAINT);
         headers.forEach((h,i)=> doc.text(h.toUpperCase(), xs[i], yy));
-        yy+=1.4; setDraw(LINE); doc.line(xT,yy,xT+wT,yy); yy+=3; doc.setFontSize(7.5);
+        yy+=1.4; setDraw(LINE); doc.line(xT,yy,xT+wT,yy); doc.setFontSize(7.5);
       }
-      cells.forEach((c,i)=>{ setText(i<2 && red[ri] ? ACC : INK); doc.setFont(i===1?"helvetica":"courier","normal"); doc.text(c, xs[i], yy); });
-      yy+=hgt; setDraw([235,237,233]); doc.setLineWidth(0.2); doc.line(xT,yy-2.1,xT+wT,yy-2.1);
+      cells.forEach((c,i)=>{ setText(i<2 && red[ri] ? ACC : INK); doc.setFont(i<2?"helvetica":"courier","normal"); doc.text(c, xs[i], yy + (hgt - (c.length-1)*lh)/2 + 0.95); });
+      yy+=hgt; setDraw([235,237,233]); doc.setLineWidth(0.2); doc.line(xT,yy,xT+wT,yy);
     });
     return yy;
   }
