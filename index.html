@@ -1896,8 +1896,8 @@ function renderResults(out){
     : "–";
   html += `<div class="stats">
     <div class="stat"><div class="k">Rollenbreiten</div><div class="v" style="font-size:16px">${usedWidthsTxt}</div></div>
-    <div class="stat"><div class="k">Anzahl Fenster</div><div class="v">${out.windowCount}</div></div>
-    <div class="stat"><div class="k">Anzahl Schnitte</div><div class="v">${out.pieceCount}</div></div>
+    <div class="stat"><div class="k">Fenster</div><div class="v">${out.windowCount}</div></div>
+    <div class="stat"><div class="k">Schnitte</div><div class="v">${out.pieceCount}</div></div>
     <div class="stat"><div class="k">Verschnitt</div><div class="v">${wastePct.toFixed(1)}<small> %</small></div></div>
     <div class="stat"><div class="k">Menge mit Verschnitt</div><div class="v">${folienQm.toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})}<small> m²</small></div></div>
     <div class="stat"><div class="k">Menge für Angebot</div><div class="v">${(out.pieceArea/1e6).toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})}<small> m²</small></div></div>
@@ -2105,31 +2105,28 @@ function buildPdf(jsPDF, L){
   const folienQm = o.consumedArea/1e6;
   const stats = [
     ["Rollenbreiten", o.widthsUsed.map(w=>fmt(w)).join(" · ") + " mm"],
-    ["Anzahl Fenster", String(o.windowCount)],
-    ["Anzahl Schnitte", String(o.pieceCount)],
+    ["Fenster", String(o.windowCount)],
+    ["Schnitte", String(o.pieceCount)],
     ["Verschnitt", `${(100-o.util*100).toFixed(1)} %`],
     ["Menge mit Verschnitt", `${folienQm.toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})} qm`],
     ["Menge für Angebot", `${(o.pieceArea/1e6).toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})} qm`],
   ];
-  // 6 Kennzahlen in zwei Reihen zu je 3, damit alle Überschriften gleich groß bleiben
-  const stW = cw/3;
-  ensure(26);
-  // gemeinsame Wert-Schriftgröße, damit alle Kennzahlen gleich groß sind
-  doc.setFont("helvetica","bold");
-  let vf = 12;
-  stats.forEach(s=>{
-    let f = 12; doc.setFontSize(f);
-    while (doc.getTextWidth(s[1]) > stW - 2 && f > 7){ f -= 0.5; doc.setFontSize(f); }
-    vf = Math.min(vf, f);
-  });
+  // 6 Kennzahlen in einer Reihe: Überschriften einheitlich 8 pt, Spaltenbreite nach Inhalt
+  ensure(13);
+  const textW = (t, style, size) => { doc.setFont("helvetica",style); doc.setFontSize(size); return doc.getTextWidth(t); };
+  const colW = vs => stats.map(s => Math.max(textW(s[0].toUpperCase(),"normal",8), textW(s[1],"bold",vs)));
+  let vf = 12, ws = colW(vf);
+  while (ws.reduce((a,b)=>a+b,0) + 10 > cw && vf > 7){ vf -= 0.5; ws = colW(vf); }
+  const stGap = (cw - ws.reduce((a,b)=>a+b,0)) / (stats.length-1);
+  let stX = M;
   stats.forEach((s,i)=>{
-    const x = M + (i%3)*stW, sy = y + Math.floor(i/3)*13;
     doc.setFont("helvetica","normal"); setText(FAINT); doc.setFontSize(8);
-    doc.text(s[0].toUpperCase(), x, sy);
+    doc.text(s[0].toUpperCase(), stX, y);
     doc.setFont("helvetica","bold"); setText(INK); doc.setFontSize(vf);
-    doc.text(s[1], x, sy+6);
+    doc.text(s[1], stX, y+6);
+    stX += ws[i] + stGap;
   });
-  y += 28;
+  y += 15;
 
   // Verbrauch je Rollenbreite (nicht-letzte Rollen voll gezählt)
   {
@@ -2213,8 +2210,19 @@ function buildPdf(jsPDF, L){
       const nm = (it.name||"") + (tags.length?` [${tags.join(", ")}]`:"");
       return [ String(i+1), nm, `${fmt(it.w)}×${fmt(it.l)}`, `${fmt(it.py)} / ${fmt(it.px)}` ];
     });
-    sideTable(["Nr.","Name","B×H (mm)","Pos L/Q (mm)"], [0.11,0.40,0.27,0.22], rows, xT, wT, topY);
+    sideTable(["Nr.","Name","B×H (mm)","Pos L/Q (mm)"], [0.11,0.40,0.27,0.22], rows, xT, wT, topY,
+              ordered.map(it => it.mandSplit || it.volSplit));
   });
+
+  /* ---------- Fußzeile auf allen Seiten ---------- */
+  const pages = doc.getNumberOfPages();
+  for (let n=1; n<=pages; n++){
+    doc.setPage(n);
+    doc.setFont("helvetica","normal"); doc.setFontSize(8); setText(MUT);
+    const name = doc.splitTextToSize((L.projName||"").trim(), cw-35)[0] || "";
+    doc.text(name, M, PH-7);
+    doc.text(`Seite ${n} von ${pages}`, PW-M, PH-7, { align:"right" });
+  }
 
   return doc;
 
@@ -2277,7 +2285,7 @@ function buildPdf(jsPDF, L){
       // Beschriftung: Nr. immer (an die Schnittgröße angepasst), Name zusätzlich bei genug Platz
       const nr = it._nr != null ? String(it._nr) : "";
       if (nr && pw > 2.2 && ph > 2.6){
-        setText(INK); doc.setFont("helvetica","bold");
+        setText(seam ? ACC : INK); doc.setFont("helvetica","bold");
         let fs = Math.max(3, Math.min(9, ph*0.62));
         doc.setFontSize(fs);
         while (doc.getTextWidth(nr) > pw - 0.6 && fs > 2.4){ fs -= 0.2; doc.setFontSize(fs); }
@@ -2285,7 +2293,7 @@ function buildPdf(jsPDF, L){
         if (withName){
           doc.text(nr, px+pw/2, py+ph/2 - 0.4, { align:"center" });
           const fn = Math.max(4, Math.min(6.5, fs*0.7));
-          doc.setFont("helvetica","normal"); doc.setFontSize(fn); setText([70,70,70]);
+          doc.setFont("helvetica","normal"); doc.setFontSize(fn); setText(seam ? ACC : [70,70,70]);
           const nm = doc.splitTextToSize(it.name||"", pw-2)[0] || "";
           doc.text(nm, px+pw/2, py+ph/2 + fn*0.95, { align:"center" });
         } else {
@@ -2296,7 +2304,7 @@ function buildPdf(jsPDF, L){
     return x0 + dW;   // rechte Kante der Grafik (für die Liste daneben)
   }
 
-  function sideTable(headers, fracs, rows, xT, wT, topY){
+  function sideTable(headers, fracs, rows, xT, wT, topY, red){
     const xs=[]; let acc=xT; fracs.forEach(f=>{ xs.push(acc); acc+=f*wT; });
     let yy=topY;
     doc.setFont("helvetica","bold"); doc.setFontSize(7); setText(FAINT);
@@ -2312,8 +2320,7 @@ function buildPdf(jsPDF, L){
         headers.forEach((h,i)=> doc.text(h.toUpperCase(), xs[i], yy));
         yy+=1.4; setDraw(LINE); doc.line(xT,yy,xT+wT,yy); yy+=3; doc.setFontSize(7.5);
       }
-      setText(INK);
-      cells.forEach((c,i)=>{ doc.setFont(i===1?"helvetica":"courier","normal"); doc.text(c, xs[i], yy); });
+      cells.forEach((c,i)=>{ setText(i<2 && red[ri] ? ACC : INK); doc.setFont(i===1?"helvetica":"courier","normal"); doc.text(c, xs[i], yy); });
       yy+=hgt; setDraw([235,237,233]); doc.setLineWidth(0.2); doc.line(xT,yy-2.1,xT+wT,yy-2.1);
     });
     return yy;
